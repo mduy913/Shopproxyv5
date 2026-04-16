@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>DELTA SHOP</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        :root { --bg: #0b0b12; --cyan: #00f2ff; --gold: #ffcc00; --card: #1a1a2e; --red: #ff4444; --vip: #ff00ff; }
+        body { background: var(--bg); color: white; font-family: sans-serif; padding: 10px; margin: 0; }
+        .box { background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid #2a2a40; margin-bottom: 10px; }
+        input, textarea { width: 100%; padding: 10px; margin: 5px 0; border-radius: 8px; border: 1px solid #333; background: #000; color: #fff; box-sizing: border-box; outline: none; font-size: 12px; }
+        button { border: none; padding: 10px; border-radius: 8px; font-weight: 800; cursor: pointer; width: 100%; }
+        .btn-main { background: var(--cyan); color: #000; }
+        .btn-gold { background: var(--gold); color: #000; }
+        .btn-vip { background: var(--vip); color: #fff; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        table { width:100%; font-size:10px; border-collapse: collapse; margin-top: 5px; }
+        td, th { padding: 8px 4px; border-bottom: 1px solid #222; text-align: left; }
+        .adm-sec { border: 2px solid var(--red); padding: 10px; border-radius: 12px; margin-bottom: 15px; display: none; }
+        #qr-box { text-align: center; display: none; margin-top: 10px; padding: 10px; background: white; border-radius: 10px; }
+        #qr-box img { width: 180px; height: 180px; }
+        #qr-box p { color: #000; font-size: 11px; font-weight: bold; margin: 5px 0; }
+    </style>
+</head>
+<body>
+    <div id="auth-ui" style="max-width:400px; margin:50px auto; padding:10px;">
+        <div class="box">
+            <h3 style="text-align:center; color:var(--cyan)">HỆ THỐNG SHOP V68</h3>
+            <input type="text" id="au" placeholder="Tài khoản">
+            <input type="password" id="ap" placeholder="Mật khẩu">
+            <div class="grid">
+                <button class="btn-main" onclick="auth('login')">ĐĂNG NHẬP</button>
+                <button style="background:#444; color:#fff" onclick="auth('reg')">ĐĂNG KÝ</button>
+            </div>
+        </div>
+    </div>
+    <div id="shop-ui" style="display:none; max-width: 600px; margin: auto; padding: 10px;">
+        <div id="adm-box" class="adm-sec">
+            <h4 style="color:var(--red); text-align:center; margin:0 0 10px 0">CÀI ĐẶT ADMIN</h4>      
+            <p style="font-size:10px; color:var(--cyan)">GIÁ THƯỜNG / GIÁ VIP (VNĐ):</p>
+            <div class="grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+                <input type="number" id="adm-p-ngay" placeholder="Ngày">
+                <input type="number" id="adm-p-tuan" placeholder="Tuần">
+                <input type="number" id="adm-p-thang" placeholder="Tháng">
+                <input type="number" id="adm-p-nam" placeholder="Năm">
+            </div>
+            <div class="grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+                <input type="number" id="adm-v-ngay" placeholder="V-Ngày">
+                <input type="number" id="adm-v-tuan" placeholder="V-Tuần">
+                <input type="number" id="adm-v-thang" placeholder="V-Tháng">
+                <input type="number" id="adm-v-nam" placeholder="V-Năm">
+            </div>  
+            <div class="grid" style="margin-top:5px">
+                <input type="number" id="adm-p-roll" placeholder="Giá Quay">
+                <input type="number" id="adm-v-roll" placeholder="Giá Quay VIP">
+                <input type="number" id="adm-rate" placeholder="% Trúng">
+            </div>
+            <div class="grid" style="margin-top:5px">
+                <input type="text" id="adm-bank-id" placeholder="Ngân hàng">
+                <input type="text" id="adm-bank-no" placeholder="Số TK">
+            </div>
+            <button class="btn-main" onclick="saveSettings()" style="margin-top:5px">CẬP NHẬP THÁNH CHỈ</button>
+          <textarea id="add-k" placeholder="Dán list key..." style="margin-top:10px; height:40px"></textarea>
+            <div class="grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+                <button class="btn-main" onclick="upK('ngay')">+N</button>
+                <button class="btn-main" onclick="upK('tuan')">+T</button>
+                <button class="btn-main" onclick="upK('thang')">+Th</button>
+                <button class="btn-main" onclick="upK('nam')">+Nam</button>
+            </div>
+            <h5 style="margin:10px 0 5px 0">DUYỆT NẠP & QUẢN LÝ VIP:</h5>
+            <div id="adm-pay-list"></div>
+            <div style="max-height:120px; overflow-y:auto;"><table id="adm-user-list"></table></div>
+        </div>
+
+        <div class="box">
+            Sếp: <b id="u-id" style="color:var(--cyan)"></b> [<b id="u-rank" style="color:var(--gold)">MEMBER</b>] | Ví: <b id="u-bl" style="color:var(--gold)">0</b>đ
+        </div>
+
+        <div class="box">
+            <input type="number" id="n-amt" placeholder="Nhập số tiền nạp">
+            <button class="btn-gold" onclick="nap()">LẤY QR NẠP TIỀN</button>
+            <div id="qr-box">
+                <p>CHUYỂN KHOẢN THEO MÃ QR</p>
+                <img id="qr-img" src=""><br>
+                <span id="qr-info" style="color:red; font-size:12px"></span>
+                <button class="btn-main" style="margin-top:5px" onclick="document.getElementById('qr-box').style.display='none'">XÁC NHẬN ĐÃ BANK</button>
+            </div>
+        </div>
+
+        <div class="box" style="border: 2px solid var(--gold); text-align:center;">
+            <h4 style="color:var(--gold); margin:0">🎲 VẬN MAY <span id="tag-roll" style="color:var(--vip)"></span></h4>
+            <p style="font-size:11px">Giá lượt quay: <b id="view-p-roll">0</b>đ</p>
+            <div class="grid">
+                <button class="btn-gold" onclick="roll('tuan')">QUAY TUẦN</button>
+                <button class="btn-gold" onclick="roll('thang')">QUAY THÁNG</button>
+                <button class="btn-gold" onclick="roll('nam')">QUAY NĂM</button>
+            </div>
+            <p id="roll-res" style="font-size:12px; font-weight:bold; margin-top:10px; min-height:15px"></p>
+        </div>
+
+        <div class="box">
+            <h4 style="color:var(--cyan); margin:0 0 10px 0; text-align:center;">🛒 MUA THẲNG <span id="tag-buy" style="color:var(--vip)"></span></h4>
+            <div class="grid">
+                <div style="text-align:center; border:1px solid #333; padding:5px; border-radius:10px;">
+                    <span style="font-size:9px">NGÀY (<b id="view-p-ngay">0</b>)</span><br>
+                    <button class="btn-main" onclick="buy('ngay')">MUA (<span id="s-ngay">0</span>)</button>
+                </div>
+                <div style="text-align:center; border:1px solid #333; padding:5px; border-radius:10px;">
+                    <span style="font-size:9px">TUẦN (<b id="view-p-tuan">0</b>)</span><br>
+                    <button class="btn-main" onclick="buy('tuan')">MUA (<span id="s-tuan">0</span>)</button>
+                </div>
+                <div style="text-align:center; border:1px solid #333; padding:5px; border-radius:10px;">
+                    <span style="font-size:9px">THÁNG (<b id="view-p-thang">0</b>)</span><br>
+                    <button class="btn-main" onclick="buy('thang')">MUA (<span id="s-thang">0</span>)</button>
+                </div>
+                <div style="text-align:center; border:1px solid #333; padding:5px; border-radius:10px;">
+                    <span style="font-size:9px">NĂM (<b id="view-p-nam">0</b>)</span><br>
+                    <button class="btn-main" onclick="buy('nam')">MUA (<span id="s-nam">0</span>)</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="box">
+            <h4>📜 LỊCH SỬ GIAO DỊCH</h4>
+            <table><tbody id="h-list"></tbody></table>
+        </div>
+    </div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://shopmduy-default-rtdb.asia-southeast1.firebasedatabase.app" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    let curU, curUID, uIP, isVIP = false, settings = { rate:10 };
+
+    fetch('https://api.ipify.org?format=json').then(r => r.json()).then(d => uIP = d.ip);
+
+    function auth(type) {
+        const u = document.getElementById('au').value.trim().toLowerCase(), p = document.getElementById('ap').value;
+        if(!u || !p) return alert("Điền đủ info!");
+        if(type === 'reg') {
+            db.ref('users/'+u).set({password:p, balance:0, role:'user', isVIP: false, uid:"U"+Date.now(), ip:uIP}).then(()=>alert("Đăng ký thành công!"));
+        } else {
+            db.ref('users/'+u).once('value', s => {
+                const d = s.val();
+                if(d && d.password === p) {
+                    curU = u; curUID = d.uid;
+                    document.getElementById('auth-ui').style.display = 'none';
+                    document.getElementById('shop-ui').style.display = 'block';
+                    document.getElementById('u-id').innerText = u;
+                    if(d.role === 'admin') document.getElementById('adm-box').style.display = 'block';
+                    db.ref('users/'+u+'/isVIP').on('value', v => { 
+                        isVIP = v.val(); 
+                        document.getElementById('u-rank').innerText = isVIP ? "V.I.P" : "MEMBER";
+                        document.getElementById('tag-roll').innerText = isVIP ? "(GIÁ VIP)" : "";
+                        document.getElementById('tag-buy').innerText = isVIP ? "(GIÁ VIP)" : "";
+                        updatePriceUI();
+                    });
+                    db.ref('users/'+u+'/balance').on('value', b => document.getElementById('u-bl').innerText = (b.val()||0).toLocaleString());
+                    init();
+                } else alert("Sai tài khoản hoặc mật khẩu!");
+            });
+        }
+    }
+
+    function updatePriceUI() {
+        const prefix = isVIP ? 'v_' : 'p_';
+        document.getElementById('view-p-roll').innerText = (settings[prefix+'roll']||0).toLocaleString();
+        ['ngay','tuan','thang','nam'].forEach(x => document.getElementById('view-p-'+x).innerText = (settings[prefix+x]||0).toLocaleString());
+    }
+
+    function roll(t) {
+        const p = isVIP ? settings.v_roll : settings.p_roll;
+        const res = document.getElementById('roll-res');
+        db.ref('users/'+curU+'/balance').once('value', s => {
+            let b = s.val() || 0;
+            if(b < p) return alert("Không đủ tiền!");
+            db.ref('users/'+curU+'/balance').set(b - p);
+            res.innerText = "🎲 Đang quay...";
+            setTimeout(() => {
+                if(Math.floor(Math.random()*100) < settings.rate) {
+                    db.ref('key_store/'+t).limitToFirst(1).once('value', snap => {
+                        if(!snap.exists()) { 
+                            res.innerHTML = `<span style="color:var(--red)">TẠCH RỒI! 💀</span>`;
+                            db.ref('history_pay/'+curUID).push({time: new Date().toLocaleString(), amount: "QUAY "+t.toUpperCase(), status: "HỤT"});
+                        } else {
+                            let kID = Object.keys(snap.val())[0], kV = snap.val()[kID];
+                            db.ref('key_store/'+t+'/'+kID).remove();
+                            db.ref('history_pay/'+curUID).push({time: new Date().toLocaleString(), amount: "TRÚNG "+t.toUpperCase(), status: kV});
+                            res.innerHTML = `<span style="color:var(--cyan)">🔥 TRÚNG: ${kV}</span>`;
+                        }
+                    });
+                } else {
+                    res.innerHTML = `<span style="color:var(--red)">TẠCH RỒI! 💀</span>`;
+                    db.ref('history_pay/'+curUID).push({time: new Date().toLocaleString(), amount: "QUAY "+t.toUpperCase(), status: "HỤT"});
+                }
+            }, 1000);
+        });
+    }
+
+    function buy(t) {
+        const p = isVIP ? settings['v_'+t] : settings['p_'+t];
+        db.ref('users/'+curU+'/balance').once('value', s => {
+            let b = s.val() || 0; if(b < p) return alert("Không đủ tiền!");
+            db.ref('key_store/'+t).limitToFirst(1).once('value', snap => {
+                if(!snap.exists()) return alert("Hết hàng!");
+                db.ref('users/'+curU+'/balance').set(b - p);
+                let kID = Object.keys(snap.val())[0], kV = snap.val()[kID];
+                db.ref('key_store/'+t+'/'+kID).remove();
+                db.ref('history_pay/'+curUID).push({time: new Date().toLocaleString(), amount: "MUA "+t.toUpperCase(), status: kV});
+                alert("Key: " + kV);
+            });
+        });
+    }
+
+    function saveSettings() {
+        const data = {
+            bank_id: document.getElementById('adm-bank-id').value,
+            bank_no: document.getElementById('adm-bank-no').value,
+            rate: Number(document.getElementById('adm-rate').value),
+            p_roll: Number(document.getElementById('adm-p-roll').value),
+            p_ngay: Number(document.getElementById('adm-p-ngay').value),
+            p_tuan: Number(document.getElementById('adm-p-tuan').value),
+            p_thang: Number(document.getElementById('adm-p-thang').value),
+            p_nam: Number(document.getElementById('adm-p-nam').value),
+            v_roll: Number(document.getElementById('adm-v-roll').value),
+            v_ngay: Number(document.getElementById('adm-v-ngay').value),
+            v_tuan: Number(document.getElementById('adm-v-tuan').value),
+            v_thang: Number(document.getElementById('adm-v-thang').value),
+            v_nam: Number(document.getElementById('adm-v-nam').value)
+        };
+        db.ref('system/settings').set(data).then(() => alert("Cập nhật giá thành công!"));
+    }
+
+    function nap() {
+        const a = Number(document.getElementById('n-amt').value);
+        if(a < 10000) return alert("Tối thiểu 10k!");
+        const qrImg = `https://img.vietqr.io/image/${settings.bank_id}-${settings.bank_no}-compact2.png?amount=${a}&addInfo=NAP%20${curU}&accountName=ADMIN`;
+        document.getElementById('qr-img').src = qrImg;
+        document.getElementById('qr-info').innerText = `Nội dung: NAP ${curU}`;
+        document.getElementById('qr-box').style.display = 'block';
+        db.ref('bank_requests').push({user:curU, amount:a, status:'Pending', ip:uIP});
+    }
+
+    function upK(t) {
+        const nK = document.getElementById('add-k').value.trim().split('\n').map(k=>k.trim()).filter(k=>k!=="");
+        nK.forEach(k => db.ref('key_store/'+t).push(k));
+        alert("Đã thêm key!"); document.getElementById('add-k').value="";
+    }
+
+    function init() {
+        db.ref('system/settings').on('value', s => {
+            if(s.exists()) {
+                settings = s.val();
+                updatePriceUI();
+                if(document.getElementById('adm-rate')) {
+                    document.getElementById('adm-bank-id').value = settings.bank_id || "";
+                    document.getElementById('adm-bank-no').value = settings.bank_no || "";
+                    document.getElementById('adm-rate').value = settings.rate || 10;
+                    ['p_roll','p_ngay','p_tuan','p_thang','p_nam','v_roll','v_ngay','v_tuan','v_thang','v_nam'].forEach(x => {
+                        document.getElementById('adm-'+x.replace('_','-')).value = settings[x] || 0;
+                    });
+                }
+            }
+        });
+        ['ngay','tuan','thang','nam'].forEach(t => db.ref('key_store/'+t).on('value', s => document.getElementById('s-'+t).innerText = s.numChildren()));
+        db.ref('history_pay/'+curUID).on('value', h => {
+            const t = document.getElementById('h-list'); t.innerHTML = "";
+            h.forEach(c => { const i = c.val(); t.innerHTML = `<tr><td>${i.time}</td><td>${i.amount}</td><td style="color:var(--cyan)">${i.status}</td></tr>` + t.innerHTML; });
+        });
+        db.ref('bank_requests').on('value', s => {
+            const l = document.getElementById('adm-pay-list'); l.innerHTML = "";
+            s.forEach(c => { const r = c.val(); l.innerHTML += `<div style="font-size:10px">${r.user}: ${r.amount}đ <button style="width:35px;background:var(--cyan)" onclick="db.ref('users/${r.user}/balance').transaction(v=>(v||0)+${r.amount}); db.ref('bank_requests/${c.key}').remove()">V</button> <button style="width:35px;background:var(--red)" onclick="db.ref('bank_requests/${c.key}').remove()">X</button></div>`; });
+        });
+        db.ref('users').on('value', s => {
+            const l = document.getElementById('adm-user-list'); l.innerHTML = "<tr><th>User</th><th>Ví</th><th>VIP</th></tr>";
+            s.forEach(c => { 
+                const u = c.val();
+                l.innerHTML += `<tr><td>${c.key}</td><td>${(u.balance||0).toLocaleString()}</td><td><button onclick="db.ref('users/${c.key}/isVIP').set(${!u.isVIP})" style="width:50px;font-size:8px;padding:2px">${u.isVIP?'Hủy':'Lên'}</button></td></tr>`;
+            });
+        });
+    }
+</script>
+</body>
+</html>
